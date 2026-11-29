@@ -10,9 +10,10 @@ const router = express.Router();
 
 /**
  * Valida payload de cadastro de produto e variação inicial opcional.
+ * Validar na borda evita chamadas desnecessárias ao serviço com dados inválidos.
  *
- * @param {Object} body
- * @returns {string|null}
+ * @param {Object} body corpo da requisição HTTP
+ * @returns {string|null} mensagem de erro ou null se válido
  */
 function validarNovoProduto(body) {
   const { codigoSku, nome, categoria, precoUnitario, variacaoInicial } = body || {};
@@ -74,6 +75,16 @@ router.post("/", exigirAutenticacao, exigirPapel("gerente"), async (req, res, ne
   }
 });
 
+router.post("/:id/variacoes", exigirAutenticacao, exigirPapel("gerente"), async (req, res, next) => {
+  try {
+    const produtoId = Number(req.params.id);
+    const criada = await produtosService.adicionarVariacaoAoProduto(produtoId, req.body);
+    return res.status(201).json(criada);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.patch("/variacoes/:id/estoque", exigirAutenticacao, exigirPapel("gerente"), async (req, res, next) => {
   try {
     const variacaoId = Number(req.params.id);
@@ -103,34 +114,14 @@ router.patch("/variacoes/:id/estoque", exigirAutenticacao, exigirPapel("gerente"
   }
 });
 
+router.delete("/variacoes/:variacaoId", exigirAutenticacao, exigirPapel("gerente"), async (req, res, next) => {
+  try {
+    const variacaoId = Number(req.params.variacaoId);
+    await produtosService.excluirVariacao(variacaoId);
+    return res.status(204).send();
+  } catch (err) {
+    return next(err);
+  }
+});
+
 module.exports = router;
-
-router.post(
-  "/:id/variacoes",
-  exigirAutenticacao,
-  exigirPapel("gerente"),
-  (req, res, next) => {
-    try {
-      const produtoId = Number(req.params.id);
-      const criada = produtosService.adicionarVariacaoAoProduto(produtoId, req.body);
-      return res.status(201).json(criada);
-    } catch (err) {
-      return next(err);
-    }
-  }
-);
-
-router.delete(
-  "/variacoes/:variacaoId",
-  exigirAutenticacao,
-  exigirPapel("gerente"),
-  (req, res, next) => {
-    try {
-      const variacaoId = Number(req.params.variacaoId);
-      produtosService.excluirVariacao(variacaoId);
-      return res.status(204).send();
-    } catch (err) {
-      return next(err);
-    }
-  }
-);

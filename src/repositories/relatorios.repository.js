@@ -1,31 +1,36 @@
-﻿// Executa consultas SQL parametrizadas com JOIN e agregacoes (SUM, COUNT, GROUP BY).
+﻿// Executa consultas SQL parametrizadas de estoque minimo e reposicao com JOIN.
 // Camada: Dados (Repositorio).
 
 const { abrirBanco } = require("../config/database");
 
 /**
- * Agrega vendas confirmadas por vendedor usando COUNT, SUM e GROUP BY.
- * Ignora pedidos cancelados para refletir apenas faturamento válido na operação.
+ * Consulta variações da grade com estoque atual abaixo ou igual ao estoque mínimo.
+ * Usa INNER JOIN entre variacoes_produto e produtos para trazer SKU, nome, categoria e preço
+ * e filtra apenas itens ativos no catálogo que exigem atenção de reposição.
  *
- * @returns {Promise<Array<Object>>} resumo por vendedor
+ * @returns {Promise<Array<Object>>} variações em alerta de estoque mínimo
  * @throws {Error} se falhar a consulta ao banco
  */
-async function obterVendasPorVendedor() {
+async function listarVariacoesAbaixoDoMinimo() {
   const db = await abrirBanco();
   return new Promise((resolve, reject) => {
     db.all(
       `SELECT
-         u.id AS vendedor_id,
-         u.nome AS vendedor_nome,
-         COUNT(p.id) AS total_pedidos_confirmados,
-         COALESCE(SUM(p.valor_total), 0) AS valor_total_vendido
-       FROM usuarios u
-       LEFT JOIN pedidos p
-         ON p.vendedor_id = u.id
-        AND p.status = 'confirmado'
-       WHERE u.papel = 'vendedor'
-       GROUP BY u.id, u.nome
-       ORDER BY valor_total_vendido DESC, u.nome ASC`,
+         v.id AS variacao_id,
+         v.produto_id,
+         p.codigo_sku,
+         p.nome AS produto_nome,
+         p.categoria,
+         p.preco_unitario,
+         v.cor,
+         v.numeracao,
+         v.estoque_atual,
+         v.estoque_minimo
+       FROM variacoes_produto v
+       INNER JOIN produtos p ON p.id = v.produto_id
+       WHERE p.ativo = 1
+         AND v.estoque_atual <= v.estoque_minimo
+       ORDER BY v.estoque_atual ASC, p.nome ASC, v.cor ASC, v.numeracao ASC`,
       [],
       (err, rows) => {
         db.close();
@@ -36,43 +41,6 @@ async function obterVendasPorVendedor() {
   });
 }
 
-/**
- * Lista variações da grade (cor e numeração) com estoque atual igual ou abaixo do mínimo.
- * Usa JOIN entre variacoes_produto e produtos com parâmetro de margem opcional.
- *
- * @param {number} [margemExtra=0] quantidade adicional para simular alerta de reposição
- * @returns {Promise<Array<Object>>} variações em alerta de reposição
- * @throws {Error} se falhar a consulta ao banco
- */
-async function listarVariacoesEstoqueBaixo(margemExtra = 0) {
-  const db = await abrirBanco();
-  return new Promise((resolve, reject) => {
-    db.all(
-      `SELECT
-         v.id AS variacao_id,
-         p.codigo_sku,
-         p.nome AS produto_nome,
-         p.categoria,
-         v.cor,
-         v.numeracao,
-         v.estoque_atual,
-         v.estoque_minimo
-       FROM variacoes_produto v
-       INNER JOIN produtos p ON p.id = v.produto_id
-       WHERE p.ativo = 1
-         AND v.estoque_atual <= (v.estoque_minimo + ?)
-       ORDER BY v.estoque_atual ASC, p.nome ASC`,
-      [margemExtra],
-      (err, rows) => {
-        db.close();
-        if (err) return reject(err);
-        resolve(rows);
-      }
-    );
-  });
-}
-
 module.exports = {
-  obterVendasPorVendedor,
-  listarVariacoesEstoqueBaixo,
+  listarVariacoesAbaixoDoMinimo,
 };

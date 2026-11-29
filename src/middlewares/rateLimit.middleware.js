@@ -3,7 +3,10 @@
 
 const rateLimit = require("express-rate-limit");
 
-// Limite aplicado no /login para dificultar tentativas automatizadas repetidas de senha.
+/**
+ * Limita requisições repetidas na rota de login por IP dentro de uma janela de 15 minutos.
+ * Reduz o risco de ataques automatizados de força bruta contra credenciais de vendedores e gerentes.
+ */
 const loginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
