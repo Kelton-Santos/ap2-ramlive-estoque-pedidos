@@ -84,6 +84,64 @@ async function cadastrarProdutoComVariacao(dados) {
 }
 
 /**
+ * Adiciona uma nova combinação de cor e numeração a um produto existente.
+ *
+ * @param {number} produtoId
+ * @param {{ cor: string, numeracao: string, estoqueAtual: number, estoqueMinimo: number }} dados
+ * @returns {Promise<Object>}
+ */
+async function adicionarVariacaoAoProduto(produtoId, dados) {
+  if (!Number.isInteger(produtoId) || produtoId <= 0) {
+    throw criarErroDominio("Identificador de produto inválido.", 400);
+  }
+
+  const produto = await produtosRepo.buscarProdutoPorId(produtoId);
+  if (!produto) {
+    throw criarErroDominio("Produto não encontrado.", 404);
+  }
+
+  const cor = String(dados?.cor || "").trim();
+  const numeracao = String(dados?.numeracao || "").trim();
+  const estoqueAtual = Number(dados?.estoqueAtual);
+  const estoqueMinimo = Number(dados?.estoqueMinimo ?? 1);
+
+  if (!cor || !numeracao) {
+    throw criarErroDominio("Cor e numeração são obrigatórias.", 400);
+  }
+  if (!Number.isInteger(estoqueAtual) || estoqueAtual < 0) {
+    throw criarErroDominio("Estoque atual deve ser inteiro maior ou igual a zero.", 400);
+  }
+  if (!Number.isInteger(estoqueMinimo) || estoqueMinimo < 0) {
+    throw criarErroDominio("Estoque mínimo deve ser inteiro maior ou igual a zero.", 400);
+  }
+
+  const duplicada = await produtosRepo.buscarVariacaoPorGrade(produtoId, cor, numeracao);
+  if (duplicada) {
+    throw criarErroDominio(
+      "Esta combinação de cor e numeração já existe para este produto.",
+      409
+    );
+  }
+
+  const variacaoId = await produtosRepo.criarVariacao({
+    produtoId,
+    cor,
+    numeracao,
+    estoqueAtual,
+    estoqueMinimo,
+  });
+
+  return {
+    id: variacaoId,
+    produtoId,
+    cor,
+    numeracao,
+    estoqueAtual,
+    estoqueMinimo,
+  };
+}
+
+/**
  * Ajusta o estoque atual e o estoque mínimo de uma variação da grade.
  * Regra de negócio: estoque atual não pode ficar negativo.
  *
@@ -107,8 +165,36 @@ async function ajustarEstoque(variacaoId, estoqueAtual, estoqueMinimo) {
   return { variacaoId, estoqueAtual, estoqueMinimo };
 }
 
+/**
+ * Exclui uma variação do catálogo apenas se ela nunca tiver sido usada em pedidos.
+ *
+ * @param {number} variacaoId
+ * @returns {Promise<void>}
+ */
+async function excluirVariacao(variacaoId) {
+  if (!Number.isInteger(variacaoId) || variacaoId <= 0) {
+    throw criarErroDominio("Identificador de variação inválido.", 400);
+  }
+
+  const existente = await produtosRepo.buscarVariacaoPorId(variacaoId);
+  if (!existente) {
+    throw criarErroDominio("Variação não encontrada.", 404);
+  }
+
+  if (await produtosRepo.variacaoPossuiPedidos(variacaoId)) {
+    throw criarErroDominio(
+      "Não é possível excluir uma variação que já possui histórico de pedidos.",
+      409
+    );
+  }
+
+  await produtosRepo.removerVariacao(variacaoId);
+}
+
 module.exports = {
   listarCatalogoComGrade,
   cadastrarProdutoComVariacao,
+  adicionarVariacaoAoProduto,
   ajustarEstoque,
+  excluirVariacao,
 };

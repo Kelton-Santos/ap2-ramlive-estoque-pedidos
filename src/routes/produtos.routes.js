@@ -104,3 +104,33 @@ router.patch("/variacoes/:id/estoque", exigirAutenticacao, exigirPapel("gerente"
 });
 
 module.exports = router;
+
+router.post(
+  "/:id/variacoes",
+  exigirAutenticacao,
+  exigirPapel("gerente"),
+  (req, res, next) => {
+    try {
+      const produtoId = Number(req.params.id);
+      const criada = produtosService.adicionarVariacaoAoProduto(produtoId, req.body);
+      return res.status(201).json(criada);
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.delete(
+  "/variacoes/:variacaoId",
+  exigirAutenticacao,
+  exigirPapel("gerente"),
+  (req, res, next) => {
+    try {
+      const variacaoId = Number(req.params.variacaoId);
+      produtosService.excluirVariacao(variacaoId);
+      return res.status(204).send();
+    } catch (err) {
+      return next(err);
+    }
+  }
+);

@@ -40,6 +40,29 @@ async function listarProdutosComGrade() {
 }
 
 /**
+ * Busca um produto pelo identificador interno.
+ *
+ * @param {number} produtoId
+ * @returns {Promise<Object|undefined>}
+ */
+async function buscarProdutoPorId(produtoId) {
+  const db = await abrirBanco();
+  return new Promise((resolve, reject) => {
+    db.get(
+      `SELECT id, codigo_sku, nome, categoria, preco_unitario, ativo
+       FROM produtos
+       WHERE id = ?`,
+      [produtoId],
+      (err, row) => {
+        db.close();
+        if (err) return reject(err);
+        resolve(row);
+      }
+    );
+  });
+}
+
+/**
  * Busca uma variação específica da grade junto aos dados do produto via JOIN.
  *
  * @param {number} variacaoId identificador da variação na grade
@@ -70,6 +93,55 @@ async function buscarVariacaoPorId(variacaoId) {
         db.close();
         if (err) return reject(err);
         resolve(row);
+      }
+    );
+  });
+}
+
+/**
+ * Busca uma variação específica de cor e numeração de um produto.
+ *
+ * @param {number} produtoId
+ * @param {string} cor
+ * @param {string} numeracao
+ * @returns {Promise<Object|undefined>}
+ */
+async function buscarVariacaoPorGrade(produtoId, cor, numeracao) {
+  const db = await abrirBanco();
+  return new Promise((resolve, reject) => {
+    db.get(
+      `SELECT id, produto_id, cor, numeracao, estoque_atual, estoque_minimo
+       FROM variacoes_produto
+       WHERE produto_id = ? AND LOWER(cor) = LOWER(?) AND LOWER(numeracao) = LOWER(?)`,
+      [produtoId, cor, numeracao],
+      (err, row) => {
+        db.close();
+        if (err) return reject(err);
+        resolve(row);
+      }
+    );
+  });
+}
+
+/**
+ * Verifica se a variação já foi utilizada em algum item de pedido.
+ *
+ * @param {number} variacaoId
+ * @returns {Promise<boolean>}
+ */
+async function variacaoPossuiPedidos(variacaoId) {
+  const db = await abrirBanco();
+  return new Promise((resolve, reject) => {
+    db.get(
+      `SELECT 1 AS existe
+       FROM itens_pedido
+       WHERE variacao_id = ?
+       LIMIT 1`,
+      [variacaoId],
+      (err, row) => {
+        db.close();
+        if (err) return reject(err);
+        resolve(Boolean(row));
       }
     );
   });
@@ -147,10 +219,35 @@ async function atualizarEstoqueVariacao(variacaoId, estoqueAtual, estoqueMinimo)
   });
 }
 
+/**
+ * Remove uma variação que ainda não possui vínculos com pedidos.
+ *
+ * @param {number} variacaoId
+ * @returns {Promise<boolean>}
+ */
+async function removerVariacao(variacaoId) {
+  const db = await abrirBanco();
+  return new Promise((resolve, reject) => {
+    db.run(
+      `DELETE FROM variacoes_produto WHERE id = ?`,
+      [variacaoId],
+      function onDelete(err) {
+        db.close();
+        if (err) return reject(err);
+        resolve(this.changes > 0);
+      }
+    );
+  });
+}
+
 module.exports = {
   listarProdutosComGrade,
+  buscarProdutoPorId,
   buscarVariacaoPorId,
+  buscarVariacaoPorGrade,
+  variacaoPossuiPedidos,
   criarProduto,
   criarVariacao,
   atualizarEstoqueVariacao,
+  removerVariacao,
 };
