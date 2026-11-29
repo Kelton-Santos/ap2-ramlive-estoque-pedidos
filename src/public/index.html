@@ -1,13 +1,458 @@
-﻿<!DOCTYPE html>
+﻿<!-- Interface web da Ramlive com acesso por perfil, barra lateral, grade por cor/numeracao, pedidos, cadastros e relatorios. -->
+<!-- Camada: Front-end (HTML). -->
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ramlive - Grade, Estoque e Pedidos</title>
-  <link rel="stylesheet" href="styles.css" />
+  <title>Ramlive — Gestão de Estoque e Pedidos</title>
+  <link rel="stylesheet" href="/styles.css" />
 </head>
 <body>
-  <main id="app"></main>
-  <script src="app.js"></script>
+  <section id="tela-login" class="login-wrapper">
+    <div class="login-box">
+      <div class="login-brand">
+        <div class="brand-logo">RL</div>
+        <div>
+          <h1 class="brand-name">Ramlive</h1>
+          <p class="brand-sub">Gestão de estoque por grade e pedidos</p>
+        </div>
+      </div>
+
+      <h2>Selecione o perfil de acesso</h2>
+      <p class="texto-apoio">Escolha Vendedor ou Gerente e informe a senha.</p>
+
+      <div class="perfis-grid" role="group" aria-label="Perfil de acesso">
+        <button type="button" class="perfil-btn ativo" data-perfil="vendedor">
+          <strong>Vendedor</strong>
+          <span>Vendas e consulta de grade</span>
+        </button>
+        <button type="button" class="perfil-btn" data-perfil="gerente">
+          <strong>Gerente</strong>
+          <span>Cadastros, estoque e relatórios</span>
+        </button>
+      </div>
+
+      <form id="form-login" class="form-stack" novalidate>
+        <label class="campo">
+          <span>Senha</span>
+          <input id="login-senha" name="senha" type="password" autocomplete="current-password" required />
+        </label>
+        <button id="btn-login" type="submit" class="btn btn-primario">Acessar</button>
+      </form>
+      <div id="login-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <div id="app-shell" class="app-shell oculto">
+    <aside class="sidebar" aria-label="Menu principal">
+      <div class="sidebar-topo">
+        <div class="brand-logo">RL</div>
+        <div>
+          <div class="sidebar-titulo">Ramlive</div>
+          <div class="sidebar-sub">Gestão Inteligente</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button type="button" class="nav-item ativa" data-tela="dashboard">Dashboard</button>
+        <button type="button" class="nav-item" data-tela="estoque">Estoque</button>
+        <button type="button" class="nav-item" data-tela="pedidos">Novo Pedido</button>
+        <button type="button" class="nav-item nav-gerente oculto" data-tela="cadastros">Cadastro e Grade</button>
+        <button type="button" class="nav-item nav-gerente oculto" data-tela="relatorios">Relatórios</button>
+        <button type="button" class="nav-item" data-tela="caixa">Caixa / Troco</button>
+      </nav>
+
+      <div class="sidebar-rodape">
+        <div class="usuario-bloco">
+          <div id="usuario-nome" class="usuario-nome"></div>
+          <div id="usuario-papel" class="usuario-papel"></div>
+        </div>
+        <button id="btn-sair" type="button" class="btn btn-sair">Sair</button>
+      </div>
+    </aside>
+
+    <main class="main-conteudo">
+      <!-- TELA 1: DASHBOARD -->
+      <section id="tela-dashboard" class="tela-painel">
+        <header class="cabecalho-pagina">
+          <div>
+            <h1 id="dash-saudacao">Olá!</h1>
+            <p class="texto-apoio">Resumo operacional de catálogo, pedidos e grade em tempo real.</p>
+          </div>
+          <button id="btn-atualizar-dashboard" type="button" class="btn btn-secundario">Atualizar Painel</button>
+        </header>
+
+        <div class="kpis-grid">
+          <article class="kpi-card">
+            <span class="kpi-rotulo">Pedidos Registrados</span>
+            <strong id="kpi-total-pedidos" class="kpi-valor">0</strong>
+            <span id="kpi-pedidos-detalhe" class="kpi-sub">Confirmados e cancelados</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-rotulo">Volume em Pedidos</span>
+            <strong id="kpi-volume-vendas" class="kpi-valor">R$ 0,00</strong>
+            <span id="kpi-volume-detalhe" class="kpi-sub">Pedidos confirmados</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-rotulo">Unidades em Grade</span>
+            <strong id="kpi-total-estoque" class="kpi-valor">0</strong>
+            <span id="kpi-estoque-detalhe" class="kpi-sub">Soma de todas as variações</span>
+          </article>
+          <article class="kpi-card">
+            <span class="kpi-rotulo">Alertas Estoque Baixo</span>
+            <strong id="kpi-alerta-baixo" class="kpi-valor">0</strong>
+            <span class="kpi-sub">Variações no mínimo ou abaixo</span>
+          </article>
+        </div>
+
+        <div class="duas-colunas">
+          <div class="card">
+            <div class="card-cabecalho">
+              <h2>Últimos Pedidos</h2>
+              <button type="button" class="btn-link" data-ir-tela="pedidos">Ver todos</button>
+            </div>
+            <div id="dash-pedidos-status" class="estado-box" role="status" aria-live="polite"></div>
+            <div id="dash-pedidos-lista" class="lista-compacta oculto"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-cabecalho">
+              <h2>Destaques da Grade</h2>
+              <button type="button" class="btn-link" data-ir-tela="estoque">Abrir estoque</button>
+            </div>
+            <div id="dash-grade-status" class="estado-box" role="status" aria-live="polite"></div>
+            <div id="dash-grade-lista" class="lista-compacta oculto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 2: ESTOQUE POR COR E NUMERAÇÃO -->
+      <section id="tela-estoque" class="tela-painel oculto">
+        <header class="cabecalho-pagina">
+          <div>
+            <h1>Controle de Estoque</h1>
+            <p class="texto-apoio">Consulte o saldo por produto, cor e numeração.</p>
+          </div>
+          <div class="acoes-grupo">
+            <button id="btn-atualizar-estoque" type="button" class="btn btn-secundario">Atualizar</button>
+            <button type="button" class="btn btn-primario nav-gerente oculto" data-ir-tela="cadastros">+ Novo Produto / Grade</button>
+          </div>
+        </header>
+
+        <div class="card filtros-barra">
+          <label class="campo campo-grow">
+            <span>Buscar produto ou SKU</span>
+            <input id="filtro-busca" type="search" placeholder="Ex.: Tênis, SKU-001..." />
+          </label>
+          <label class="campo">
+            <span>Categoria</span>
+            <select id="filtro-categoria">
+              <option value="todas">Todas as categorias</option>
+              <option value="calcados">Calçados</option>
+              <option value="confeccoes">Confecções</option>
+            </select>
+          </label>
+          <label class="campo">
+            <span>Cor</span>
+            <select id="filtro-cor">
+              <option value="todas">Todas as cores</option>
+            </select>
+          </label>
+        </div>
+
+        <div id="estoque-status" class="estado-box" role="status" aria-live="polite"></div>
+
+        <div id="estoque-layout" class="estoque-layout oculto">
+          <aside class="card produto-ficha">
+            <div id="ficha-produto-vazio" class="texto-apoio">Selecione uma linha ou produto para ver os detalhes.</div>
+            <div id="ficha-produto-conteudo" class="oculto">
+              <div class="ficha-topo">
+                <span id="ficha-sku" class="badge-neutro"></span>
+                <span id="ficha-preco" class="ficha-preco"></span>
+              </div>
+              <h2 id="ficha-nome" class="ficha-nome"></h2>
+              <p id="ficha-categoria" class="texto-apoio"></p>
+              <h3>Grade do produto</h3>
+              <ul id="ficha-grade-lista" class="mini-grade"></ul>
+            </div>
+          </aside>
+
+          <div class="card tabela-container">
+            <table class="tabela-grade">
+              <thead>
+                <tr>
+                  <th>Produto</th>
+                  <th>Cor</th>
+                  <th>Numeração</th>
+                  <th>Estoque</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody id="tabela-grade-corpo"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 3: NOVO PEDIDO E HISTÓRICO -->
+      <section id="tela-pedidos" class="tela-painel oculto">
+        <header class="cabecalho-pagina">
+          <div>
+            <h1>Novo Pedido</h1>
+            <p class="texto-apoio">Escolha o produto, cor, numeração e quantidade para montar o pedido.</p>
+          </div>
+          <button id="btn-atualizar-pedidos" type="button" class="btn btn-secundario">Atualizar Pedidos</button>
+        </header>
+
+        <div class="pedido-grid">
+          <div class="card">
+            <h2>Selecionar Item</h2>
+            <form id="form-adicionar-item" class="form-grid-2" novalidate>
+              <label class="campo form-span-2">
+                <span>Produto</span>
+                <select id="pedido-produto"></select>
+              </label>
+              <label class="campo">
+                <span>Cor</span>
+                <select id="pedido-cor"></select>
+              </label>
+              <label class="campo">
+                <span>Numeração</span>
+                <select id="pedido-numeracao"></select>
+              </label>
+              <label class="campo">
+                <span>Quantidade</span>
+                <input id="pedido-quantidade" type="number" min="1" step="1" value="1" />
+              </label>
+              <label class="campo">
+                <span>Disponível</span>
+                <input id="pedido-disponivel" type="text" readonly value="0 un." />
+              </label>
+              <div class="form-span-2 acoes-grupo">
+                <button id="btn-adicionar-item" type="submit" class="btn btn-secundario">Adicionar ao Pedido</button>
+                <button id="btn-limpar-carrinho" type="button" class="btn btn-secundario">Limpar Itens</button>
+              </div>
+            </form>
+            <div id="pedido-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="card">
+            <h2>Itens do Pedido</h2>
+            <div id="carrinho-vazio" class="estado-box">Nenhum item adicionado ao pedido ainda.</div>
+            <div id="carrinho-conteudo" class="oculto">
+              <div id="carrinho-itens" class="lista-compacta"></div>
+              <div class="resumo-totais">
+                <div class="linha-resumo">
+                  <span>Itens selecionados</span>
+                  <strong id="resumo-qtd-itens">0</strong>
+                </div>
+                <div class="linha-resumo total-destaque">
+                  <span>Total estimado</span>
+                  <strong id="resumo-valor-total">R$ 0,00</strong>
+                </div>
+              </div>
+              <button id="btn-finalizar-pedido" type="button" class="btn btn-primario btn-bloco">Finalizar Pedido</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-cabecalho">
+            <h2>Pedidos Registrados</h2>
+          </div>
+          <div id="pedidos-status" class="estado-box" role="status" aria-live="polite"></div>
+          <div id="pedidos-lista" class="lista-vertical oculto"></div>
+        </div>
+      </section>
+
+      <!-- TELA 4: CADASTRO DE PRODUTOS E GRADE (GERENTE) -->
+      <section id="tela-cadastros" class="tela-painel oculto">
+        <header class="cabecalho-pagina">
+          <div>
+            <h1>Cadastro de Produtos e Grade</h1>
+            <p class="texto-apoio">Cadastre produtos, adicione novas cores/numerações ou ajuste o estoque.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <h2>1. Novo Produto com Variação Inicial</h2>
+          <form id="form-novo-produto" class="form-grid-3" novalidate>
+            <label class="campo">
+              <span>Código SKU</span>
+              <input id="cad-sku" name="codigoSku" type="text" required />
+            </label>
+            <label class="campo">
+              <span>Nome do Produto</span>
+              <input id="cad-nome" name="nome" type="text" required />
+            </label>
+            <label class="campo">
+              <span>Categoria</span>
+              <select id="cad-categoria" name="categoria">
+                <option value="calcados">calcados</option>
+                <option value="confeccoes">confeccoes</option>
+              </select>
+            </label>
+            <label class="campo">
+              <span>Preço Unitário (R$)</span>
+              <input id="cad-preco" name="precoUnitario" type="number" min="0.01" step="0.01" required />
+            </label>
+            <label class="campo">
+              <span>Cor Inicial</span>
+              <input id="cad-cor" name="cor" type="text" required />
+            </label>
+            <label class="campo">
+              <span>Numeração Inicial</span>
+              <input id="cad-numeracao" name="numeracao" type="text" required />
+            </label>
+            <label class="campo">
+              <span>Estoque Atual</span>
+              <input id="cad-estoque" name="estoqueAtual" type="number" min="0" step="1" required />
+            </label>
+            <label class="campo">
+              <span>Estoque Mínimo</span>
+              <input id="cad-minimo" name="estoqueMinimo" type="number" min="0" step="1" value="1" required />
+            </label>
+            <div class="acoes-fim">
+              <button id="btn-salvar-produto" type="submit" class="btn btn-primario">Cadastrar Produto</button>
+            </div>
+          </form>
+          <div id="cad-produto-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+        </div>
+
+        <div class="duas-colunas">
+          <div class="card">
+            <h2>2. Adicionar Nova Cor / Numeração</h2>
+            <form id="form-nova-variacao" class="form-stack" novalidate>
+              <label class="campo">
+                <span>Produto Existente</span>
+                <select id="var-produto"></select>
+              </label>
+              <div class="form-grid-2">
+                <label class="campo">
+                  <span>Cor</span>
+                  <input id="var-cor" name="cor" type="text" required />
+                </label>
+                <label class="campo">
+                  <span>Numeração</span>
+                  <input id="var-numeracao" name="numeracao" type="text" required />
+                </label>
+                <label class="campo">
+                  <span>Estoque Inicial</span>
+                  <input id="var-estoque" name="estoqueAtual" type="number" min="0" step="1" required />
+                </label>
+                <label class="campo">
+                  <span>Estoque Mínimo</span>
+                  <input id="var-minimo" name="estoqueMinimo" type="number" min="0" step="1" value="1" required />
+                </label>
+              </div>
+              <button id="btn-adicionar-variacao" type="submit" class="btn btn-primario">Adicionar Variação</button>
+            </form>
+            <div id="var-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="card">
+            <h2>3. Ajustar Saldo de Variação</h2>
+            <form id="form-ajuste-variacao" class="form-stack" novalidate>
+              <label class="campo">
+                <span>Variação</span>
+                <select id="aj-variacao"></select>
+              </label>
+              <div class="form-grid-2">
+                <label class="campo">
+                  <span>Novo Estoque Atual</span>
+                  <input id="aj-estoque" name="estoqueAtual" type="number" min="0" step="1" required />
+                </label>
+                <label class="campo">
+                  <span>Novo Estoque Mínimo</span>
+                  <input id="aj-minimo" name="estoqueMinimo" type="number" min="0" step="1" required />
+                </label>
+              </div>
+              <button id="btn-salvar-ajuste" type="submit" class="btn btn-secundario">Salvar Ajuste</button>
+            </form>
+            <div id="aj-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 5: RELATÓRIOS GERENCIAIS -->
+      <section id="tela-relatorios" class="tela-painel oculto">
+        <header class="cabecalho-pagina">
+          <div>
+            <h1>Relatórios Gerenciais</h1>
+            <p class="texto-apoio">Vendas confirmadas por vendedor e variações em alerta de estoque baixo.</p>
+          </div>
+          <button id="btn-atualizar-relatorios" type="button" class="btn btn-secundario">Atualizar Relatórios</button>
+        </header>
+
+        <div class="duas-colunas">
+          <div class="card">
+            <h2>Vendas Confirmadas por Vendedor</h2>
+            <div id="rel-vendas-status" class="estado-box" role="status" aria-live="polite"></div>
+            <div id="rel-vendas-lista" class="lista-vertical oculto"></div>
+          </div>
+
+          <div class="card">
+            <h2>Alerta de Estoque Baixo</h2>
+            <div id="rel-estoque-status" class="estado-box" role="status" aria-live="polite"></div>
+            <div id="rel-estoque-lista" class="lista-vertical oculto"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELA 6: CAIXA E CÁLCULO DE TROCO (AUXILIAR NA TELA) -->
+      <section id="tela-caixa" class="tela-painel oculto">
+        <header class="cabecalho-pagina">
+          <div>
+            <h1>Caixa e Conferência de Troco</h1>
+            <p class="texto-apoio">Simulador local para conferência de pagamento em dinheiro, Pix ou cartão.</p>
+          </div>
+        </header>
+
+        <div class="pedido-grid">
+          <div class="card">
+            <h2>Meio de Pagamento</h2>
+            <div class="pagamentos-grid">
+              <button type="button" class="pgto-btn ativo" data-pgto="Dinheiro">Dinheiro</button>
+              <button type="button" class="pgto-btn" data-pgto="Cartão Débito">Débito</button>
+              <button type="button" class="pgto-btn" data-pgto="Cartão Crédito">Crédito</button>
+              <button type="button" class="pgto-btn" data-pgto="Pix">Pix</button>
+            </div>
+
+            <div class="form-stack">
+              <label class="campo">
+                <span>Valor da Venda (R$)</span>
+                <input id="caixa-valor-venda" type="number" min="0" step="0.01" value="0.00" />
+              </label>
+              <label class="campo">
+                <span>Valor Recebido (R$)</span>
+                <input id="caixa-valor-recebido" type="number" min="0" step="0.01" value="0.00" />
+              </label>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2>Resumo do Caixa</h2>
+            <div class="resumo-totais">
+              <div class="linha-resumo">
+                <span>Forma selecionada</span>
+                <strong id="caixa-forma-texto">Dinheiro</strong>
+              </div>
+              <div class="linha-resumo">
+                <span>Valor da venda</span>
+                <strong id="caixa-venda-texto">R$ 0,00</strong>
+              </div>
+              <div class="linha-resumo total-destaque">
+                <span>Troco</span>
+                <strong id="caixa-troco-texto">R$ 0,00</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js" defer></script>
 </body>
 </html>
