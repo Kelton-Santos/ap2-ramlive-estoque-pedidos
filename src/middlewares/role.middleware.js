@@ -9,6 +9,8 @@
  * @returns {Function} middleware Express
  */
 function exigirPapel(...papeisPermitidos) {
+  const permitidosNormalizados = papeisPermitidos.map((papel) => String(papel).toLowerCase());
+
   return (req, _res, next) => {
     if (!req.user || !req.user.papel) {
       const err = new Error("Usuário não autenticado.");
@@ -16,7 +18,10 @@ function exigirPapel(...papeisPermitidos) {
       return next(err);
     }
 
-    if (!papeisPermitidos.includes(req.user.papel)) {
+    const papelUsuario = String(req.user.papel).toLowerCase();
+
+    // Checa no servidor o papel vindo do token autenticado para bloquear escalonamento de acesso.
+    if (!permitidosNormalizados.includes(papelUsuario)) {
       const err = new Error("Acesso negado para o perfil do usuário.");
       err.statusCode = 403;
       return next(err);

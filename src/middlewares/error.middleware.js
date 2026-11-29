@@ -15,17 +15,21 @@ function tratarErro(err, _req, res, _next) {
   let status = err.statusCode || 500;
   let mensagem = err.message || "Erro interno do servidor.";
 
-  // Traduz violações de restrição do SQLite (UNIQUE / CHECK) em conflito ou validação inválida.
+  // Traduz restrições do SQLite (UNIQUE, CHECK e FOREIGN KEY) em status HTTP semânticos.
   if (err.code === "SQLITE_CONSTRAINT") {
     if (err.message.includes("UNIQUE")) {
       status = 409;
       mensagem = "Registro duplicado: violação de restrição de unicidade.";
+    } else if (err.message.includes("FOREIGN KEY")) {
+      status = 409;
+      mensagem = "Operação bloqueada por vínculo com outro registro.";
     } else if (err.message.includes("CHECK")) {
       status = 400;
       mensagem = "Dados inválidos: violação de restrição do banco.";
     }
   }
 
+  // Oculta mensagens internas em falhas 500 para não expor detalhes de infraestrutura.
   if (status >= 500) {
     console.error("[ERRO INTERNO]", err);
     mensagem = "Erro interno do servidor.";

@@ -25,6 +25,14 @@ function exigirAutenticacao(req, _res, next) {
 
   try {
     const decodificado = jwt.verify(token, config.jwtSecret);
+
+    // Garante que o payload mínimo de identidade esteja presente mesmo se o token for válido.
+    if (!decodificado || !decodificado.sub || !decodificado.papel) {
+      const err = new Error("Payload do token inválido.");
+      err.statusCode = 401;
+      return next(err);
+    }
+
     req.user = {
       id: decodificado.sub,
       nome: decodificado.nome,
@@ -38,4 +46,4 @@ function exigirAutenticacao(req, _res, next) {
   }
 }
 
-module.exports = { exigirAutenticacao };
+module.exports = { exigirAutenticacao };;
