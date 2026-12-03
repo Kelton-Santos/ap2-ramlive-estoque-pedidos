@@ -1,223 +1,167 @@
-﻿// Implementa regras de negocio de pedidos: validacao de estoque, estorno atomico e prevencao de IDOR.
-// Camada: Servicos (Regras de Negocio).
+﻿// Implementa as regras de negócio de pedidos: estoque, estorno atômico e prevenção de IDOR.
+// Camada: Serviços (regras de negócio). Não contém SQL: toda consulta está no repositório.
 
 const pedidosRepo = require("../repositories/pedidos.repository");
+const ErroDominio = require("../errors/ErroDominio");
 
 /**
- * Cria um erro de domínio associado a um status HTTP específico.
+ * Garante que o usuário é o dono do pedido ou gerente.
  *
- * @param {string} mensagem motivo da falha
- * @param {number} statusCode status HTTP (ex.: 400, 403, 404, 409)
- * @returns {Error & { statusCode: number }}
+ * Decisão de segurança (IDOR): o id do pedido vem da URL e pode ser trocado por
+ * qualquer pessoa; por isso o servidor confere o dono em toda leitura e alteração.
+ *
+ * @param {{ vendedor_id: number }} pedido pedido já carregado do banco
+ * @param {{ id: number, papel: string }} usuario usuário vindo do token JWT
+ * @param {string} mensagem texto do erro 403
+ * @returns {void}
+ * @throws {ErroDominio} 403 se não for dono nem gerente
  */
-function criarErroDominio(mensagem, statusCode) {
-  const err = new Error(mensagem);
-  err.statusCode = statusCode;
-  return err;
+function exigirDonoOuGerente(pedido, usuario, mensagem) {
+  if (usuario.papel !== "gerente" && pedido.vendedor_id !== usuario.id) {
+    throw new ErroDominio(mensagem, 403);
+  }
 }
 
 /**
  * Registra um novo pedido para o vendedor autenticado.
- * Regra de negócio principal: não confirma quantidade maior que o estoque disponível da variação.
- * A verificação de saldo, baixa de estoque e gravação do pedido ocorrem na mesma transação
- * para evitar condição de corrida entre pedidos simultâneos.
  *
- * @param {number} vendedorId ID do vendedor autenticado (sempre vindo do token JWT)
+ * Regra de negócio principal: não confirma quantidade maior que o estoque da variação.
+ * Verificação, baixa de estoque e gravação do pedido ficam na MESMA transação: verificar
+ * antes e gravar depois, separados, deixaria passar duas requisições simultâneas.
+ *
+ * @param {number} vendedorId id do vendedor (sempre vindo do token JWT, nunca do corpo)
  * @param {Array<{ variacaoId: number, quantidade: number }>} itens itens solicitados
- * @returns {Promise<Object>} pedido criado com seus itens
- * @throws {Error} 404 se variação não existir; 409 se estoque insuficiente ou produto inativo
+ * @returns {Promise<{id: number, vendedorId: number, status: string, valorTotal: number, itens: Array<Object>}>}
+ *          pedido criado
+ * @throws {ErroDominio} 404 se a variação não existir; 409 se o produto estiver inativo
+ *         ou o estoque for insuficiente
  */
 async function criarPedido(vendedorId, itens) {
-  // Consolida quantidades repetidas da mesma variação antes de validar o estoque.
-  const mapaQuantidades = itens.reduce((acc, item) => {
-    const atual = acc.get(item.variacaoId) || 0;
-    acc.set(item.variacaoId, atual + item.quantidade);
+  // Consolida quantidades repetidas da mesma variação antes de validar o estoque:
+  // dois itens de 3 unidades do mesmo par precisam ser checados como 6.
+  const quantidadePorVariacao = itens.reduce((acc, item) => {
+    acc.set(item.variacaoId, (acc.get(item.variacaoId) || 0) + item.quantidade);
     return acc;
   }, new Map());
 
   return pedidosRepo.executarTransacao(async (db) => {
-    let valorTotal = 0;
+    // Soma em centavos inteiros: somar reais em float acumula erro de arredondamento.
+    let totalCentavos = 0;
     const itensPreparados = [];
 
-    for (const [variacaoId, quantidadeSolicitada] of mapaQuantidades.entries()) {
-      const variacao = await pedidosRepo.getDb(
-        db,
-        `SELECT
-           v.id,
-           v.estoque_atual,
-           v.cor,
-           v.numeracao,
-           p.nome AS produto_nome,
-           p.preco_unitario,
-           p.ativo
-         FROM variacoes_produto v
-         INNER JOIN produtos p ON p.id = v.produto_id
-         WHERE v.id = ?`,
-        [variacaoId]
-      );
+    for (const [variacaoId, quantidade] of quantidadePorVariacao) {
+      const variacao = await pedidosRepo.buscarVariacaoComProduto(db, variacaoId);
 
       if (!variacao) {
-        throw criarErroDominio(`Variação ${variacaoId} não encontrada.`, 404);
+        throw new ErroDominio(`Variação ${variacaoId} não encontrada.`, 404);
       }
-
       if (!variacao.ativo) {
-        throw criarErroDominio(`Produto "${variacao.produto_nome}" está inativo.`, 409);
+        throw new ErroDominio(`Produto "${variacao.produto_nome}" está inativo.`, 409);
       }
 
-      // Regra de negócio principal verificada no servidor antes de baixar o estoque.
-      if (variacao.estoque_atual < quantidadeSolicitada) {
-        throw criarErroDominio(
-          `Estoque insuficiente para ${variacao.produto_nome} (${variacao.cor}/${variacao.numeracao}): disponível ${variacao.estoque_atual}, solicitado ${quantidadeSolicitada}.`,
+      // REGRA DE NEGÓCIO: pedido não aceita quantidade acima do estoque.
+      if (variacao.estoque_atual < quantidade) {
+        throw new ErroDominio(
+          `Estoque insuficiente para ${variacao.produto_nome} (${variacao.cor}/${variacao.numeracao}): ` +
+            `disponível ${variacao.estoque_atual}, solicitado ${quantidade}.`,
           409
         );
       }
 
-      await pedidosRepo.runDb(
-        db,
-        `UPDATE variacoes_produto
-         SET estoque_atual = estoque_atual - ?
-         WHERE id = ?`,
-        [quantidadeSolicitada, variacaoId]
-      );
+      // Segunda barreira: o UPDATE só altera se ainda houver saldo (WHERE estoque_atual >= ?).
+      const baixou = await pedidosRepo.baixarEstoque(db, variacaoId, quantidade);
+      if (!baixou) {
+        throw new ErroDominio("Estoque alterado durante o pedido. Tente novamente.", 409);
+      }
 
-      const subtotal = Number((variacao.preco_unitario * quantidadeSolicitada).toFixed(2));
-      valorTotal = Number((valorTotal + subtotal).toFixed(2));
-
+      totalCentavos += Math.round(variacao.preco_unitario * 100) * quantidade;
       itensPreparados.push({
         variacaoId,
-        quantidade: quantidadeSolicitada,
+        quantidade,
         precoUnitario: variacao.preco_unitario,
       });
     }
 
-    const resultadoPedido = await pedidosRepo.runDb(
-      db,
-      `INSERT INTO pedidos (vendedor_id, status, valor_total)
-       VALUES (?, 'confirmado', ?)`,
-      [vendedorId, valorTotal]
-    );
-
-    const pedidoId = resultadoPedido.lastID;
+    const valorTotal = totalCentavos / 100;
+    const pedidoId = await pedidosRepo.inserirPedido(db, vendedorId, valorTotal);
 
     for (const item of itensPreparados) {
-      await pedidosRepo.runDb(
-        db,
-        `INSERT INTO itens_pedido (pedido_id, variacao_id, quantidade, preco_unitario)
-         VALUES (?, ?, ?, ?)`,
-        [pedidoId, item.variacaoId, item.quantidade, item.precoUnitario]
-      );
+      await pedidosRepo.inserirItemPedido(db, { pedidoId, ...item });
     }
 
-    return {
-      id: pedidoId,
-      vendedorId,
-      status: "confirmado",
-      valorTotal,
-      itens: itensPreparados,
-    };
+    return { id: pedidoId, vendedorId, status: "confirmado", valorTotal, itens: itensPreparados };
   });
 }
 
 /**
- * Lista pedidos respeitando o papel do usuário autenticado (IDOR).
- * Vendedor vê apenas os próprios pedidos; gerente visualiza todos.
+ * Lista pedidos respeitando o papel do usuário (IDOR).
+ * Vendedor vê apenas os próprios; gerente vê todos.
  *
- * @param {{ id: number, papel: string }} usuarioAutenticado
- * @returns {Promise<Array<Object>>}
+ * @param {{ id: number, papel: string }} usuario usuário autenticado
+ * @returns {Promise<Array<Object>>} pedidos visíveis ao usuário
  */
-async function listarPedidosDoUsuario(usuarioAutenticado) {
-  if (usuarioAutenticado.papel === "gerente") {
+async function listarPedidosDoUsuario(usuario) {
+  if (usuario.papel === "gerente") {
     return pedidosRepo.listarPedidos();
   }
-  return pedidosRepo.listarPedidos({ vendedorId: usuarioAutenticado.id });
+  return pedidosRepo.listarPedidos({ vendedorId: usuario.id });
 }
 
 /**
- * Busca detalhes de um pedido verificando propriedade do recurso (prevenção de IDOR).
+ * Busca um pedido com seus itens, conferindo a propriedade do recurso.
  *
- * @param {number} pedidoId ID do pedido solicitado
- * @param {{ id: number, papel: string }} usuarioAutenticado
- * @returns {Promise<Object>} pedido com seus itens
- * @throws {Error} 404 se não existir; 403 se vendedor tentar acessar pedido de outro usuário
+ * @param {number} pedidoId id do pedido solicitado
+ * @param {{ id: number, papel: string }} usuario usuário autenticado
+ * @returns {Promise<Object>} pedido com a lista de itens
+ * @throws {ErroDominio} 404 se não existir; 403 se um vendedor pedir pedido de outro
  */
-async function obterPedidoDetalhado(pedidoId, usuarioAutenticado) {
+async function obterPedidoDetalhado(pedidoId, usuario) {
   const pedido = await pedidosRepo.buscarPedidoPorId(pedidoId);
   if (!pedido) {
-    throw criarErroDominio("Pedido não encontrado.", 404);
+    throw new ErroDominio("Pedido não encontrado.", 404);
   }
 
-  // Confere o dono do recurso no servidor para impedir IDOR via troca do ID na URL.
-  if (usuarioAutenticado.papel !== "gerente" && pedido.vendedor_id !== usuarioAutenticado.id) {
-    throw criarErroDominio("Você não tem permissão para acessar este pedido.", 403);
-  }
+  exigirDonoOuGerente(pedido, usuario, "Você não tem permissão para acessar este pedido.");
 
   const itens = await pedidosRepo.listarItensDoPedido(pedidoId);
   return { ...pedido, itens };
 }
 
 /**
- * Cancela um pedido confirmado e devolve as quantidades ao estoque na mesma transação.
- * Regra de negócio: pedido já cancelado não pode ser cancelado novamente; devolução de estoque
- * é atômica para não perder saldo em caso de falha intermediária.
+ * Cancela um pedido e devolve as quantidades ao estoque na mesma transação.
  *
- * @param {number} pedidoId ID do pedido a cancelar
- * @param {{ id: number, papel: string }} usuarioAutenticado
- * @returns {Promise<{ id: number, status: string }>}
- * @throws {Error} 404 se não existir; 403 se não for dono nem gerente; 409 se já cancelado
+ * Regra de negócio: pedido já cancelado não pode ser cancelado de novo (senão o estoque
+ * seria devolvido duas vezes). A devolução é atômica: se algo falhar no meio, nada muda.
+ *
+ * @param {number} pedidoId id do pedido a cancelar
+ * @param {{ id: number, papel: string }} usuario usuário autenticado
+ * @returns {Promise<{ id: number, status: string }>} pedido cancelado
+ * @throws {ErroDominio} 404 se não existir; 403 se não for dono nem gerente;
+ *         409 se já estiver cancelado
  */
-async function cancelarPedido(pedidoId, usuarioAutenticado) {
+async function cancelarPedido(pedidoId, usuario) {
   return pedidosRepo.executarTransacao(async (db) => {
-    const pedido = await pedidosRepo.getDb(
-      db,
-      `SELECT id, vendedor_id, status
-       FROM pedidos
-       WHERE id = ?`,
-      [pedidoId]
-    );
-
+    const pedido = await pedidosRepo.buscarPedidoBasico(db, pedidoId);
     if (!pedido) {
-      throw criarErroDominio("Pedido não encontrado.", 404);
+      throw new ErroDominio("Pedido não encontrado.", 404);
     }
 
-    // Impede que um vendedor cancele pedido de outro vendedor alterando apenas o ID da rota.
-    if (usuarioAutenticado.papel !== "gerente" && pedido.vendedor_id !== usuarioAutenticado.id) {
-      throw criarErroDominio("Você não tem permissão para cancelar este pedido.", 403);
-    }
+    exigirDonoOuGerente(pedido, usuario, "Você não tem permissão para cancelar este pedido.");
 
+    // REGRA DE NEGÓCIO: cancelar duas vezes é recusado (409).
     if (pedido.status === "cancelado") {
-      throw criarErroDominio("Este pedido já está cancelado.", 409);
+      throw new ErroDominio("Este pedido já está cancelado.", 409);
     }
 
-    const itens = await new Promise((resolve, reject) => {
-      db.all(
-        `SELECT variacao_id, quantidade
-         FROM itens_pedido
-         WHERE pedido_id = ?`,
-        [pedidoId],
-        (err, rows) => {
-          if (err) return reject(err);
-          resolve(rows);
-        }
-      );
-    });
-
+    const itens = await pedidosRepo.listarItensParaEstorno(db, pedidoId);
     for (const item of itens) {
-      await pedidosRepo.runDb(
-        db,
-        `UPDATE variacoes_produto
-         SET estoque_atual = estoque_atual + ?
-         WHERE id = ?`,
-        [item.quantidade, item.variacao_id]
-      );
+      await pedidosRepo.devolverEstoque(db, item.variacao_id, item.quantidade);
     }
 
-    await pedidosRepo.runDb(
-      db,
-      `UPDATE pedidos
-       SET status = 'cancelado'
-       WHERE id = ?`,
-      [pedidoId]
-    );
+    const alterou = await pedidosRepo.marcarPedidoCancelado(db, pedidoId);
+    if (!alterou) {
+      throw new ErroDominio("Este pedido já está cancelado.", 409);
+    }
 
     return { id: pedidoId, status: "cancelado" };
   });
