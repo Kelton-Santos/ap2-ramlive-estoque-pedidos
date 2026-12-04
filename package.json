@@ -1,11 +1,11 @@
-﻿{
+{
   "name": "ap2-ramlive-estoque-pedidos",
   "version": "1.0.0",
   "description": "Sistema de controle de grade (cor/numeracao), estoque e pedidos - AP2",
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "seed": "node src/repositories/seed.js"
+    "seed": "node src/database/seed.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
