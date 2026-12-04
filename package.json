@@ -5,7 +5,8 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "seed": "node src/database/seed.js"
+    "seed": "node src/database/seed.js",
+    "test": "node --test tests/auth.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
