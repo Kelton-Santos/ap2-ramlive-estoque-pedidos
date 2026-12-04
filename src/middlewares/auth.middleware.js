@@ -24,7 +24,8 @@ function exigirAutenticacao(req, _res, next) {
   }
 
   try {
-    const decodificado = jwt.verify(token, config.jwtSecret);
+    // Fixa o algoritmo aceito: o token só vale se foi assinado com HS256, o mesmo usado na emissão.
+    const decodificado = jwt.verify(token, config.jwtSecret, { algorithms: ["HS256"] });
 
     // Garante que o payload mínimo de identidade esteja presente mesmo se o token for válido.
     if (!decodificado || !decodificado.sub || !decodificado.papel) {
@@ -46,4 +47,4 @@ function exigirAutenticacao(req, _res, next) {
   }
 }
 
-module.exports = { exigirAutenticacao };;
+module.exports = { exigirAutenticacao };
