@@ -1,4 +1,4 @@
-﻿// Limita tentativas de login por IP para reduzir ataques de forca bruta.
+﻿// Limita tentativas de login e de cadastro por IP para reduzir forca bruta e criacao em massa.
 // Camada: Middleware de Seguranca.
 
 const rateLimit = require("express-rate-limit");
@@ -17,4 +17,18 @@ const loginRateLimiter = rateLimit({
   },
 });
 
-module.exports = { loginRateLimiter };
+/**
+ * Limita a criação de contas por IP. Sem limite, um script poderia encher a tabela de
+ * usuários. O teto é folgado (20 por hora) para não atrapalhar uma demonstração.
+ */
+const registroRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    erro: "Muitos cadastros a partir deste endereço. Tente novamente mais tarde.",
+  },
+});
+
+module.exports = { loginRateLimiter, registroRateLimiter };
