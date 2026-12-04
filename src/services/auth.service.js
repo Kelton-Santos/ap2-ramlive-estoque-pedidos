@@ -1,7 +1,7 @@
 ﻿// Implementa autenticacao de usuarios com comparacao segura de hash e emissao de JWT.
 // Camada: Servicos (Regras de Negocio).
 
-const bcrypt = require("bcrypt");
+const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const config = require("../config/env");
 const usuariosRepo = require("../repositories/usuarios.repository");
