@@ -11,6 +11,7 @@ const produtosRoutes = require("./routes/produtos.routes");
 const pedidosRoutes = require("./routes/pedidos.routes");
 const relatoriosRoutes = require("./routes/relatorios.routes");
 const { tratarErro } = require("./middlewares/error.middleware");
+const dashboardRoutes = require("./routes/dashboard.routes");
 
 const app = express();
 
@@ -38,6 +39,8 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/produtos", produtosRoutes);
 app.use("/api/pedidos", pedidosRoutes);
+// O dashboard fica antes de /api/relatorios para não depender do roteador genérico de relatórios.
+app.use("/api/relatorios/dashboard", dashboardRoutes);
 app.use("/api/relatorios", relatoriosRoutes);
 
 // Retorna 404 padronizado para rotas de API inexistentes.
