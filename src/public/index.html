@@ -87,7 +87,6 @@
         <button type="button" class="nav-item" data-tela="pedidos">Novo Pedido</button>
         <button type="button" class="nav-item nav-gerente oculto" data-tela="cadastros">Cadastro e Grade</button>
         <button type="button" class="nav-item nav-gerente oculto" data-tela="relatorios">Relatórios</button>
-        <button type="button" class="nav-item" data-tela="caixa">Caixa / Troco</button>
       </nav>
 
       <div class="sidebar-rodape">
@@ -423,57 +422,6 @@
             <h2>Alerta de Estoque Baixo</h2>
             <div id="rel-estoque-status" class="estado-box" role="status" aria-live="polite"></div>
             <div id="rel-estoque-lista" class="lista-vertical oculto"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TELA 6: CAIXA E CÁLCULO DE TROCO (AUXILIAR NA TELA) -->
-      <section id="tela-caixa" class="tela-painel oculto">
-        <header class="cabecalho-pagina">
-          <div>
-            <h1>Caixa e Conferência de Troco</h1>
-            <p class="texto-apoio">Simulador local para conferência de pagamento em dinheiro, Pix ou cartão.</p>
-          </div>
-        </header>
-
-        <div class="pedido-grid">
-          <div class="card">
-            <h2>Meio de Pagamento</h2>
-            <div class="pagamentos-grid">
-              <button type="button" class="pgto-btn ativo" data-pgto="Dinheiro">Dinheiro</button>
-              <button type="button" class="pgto-btn" data-pgto="Cartão Débito">Débito</button>
-              <button type="button" class="pgto-btn" data-pgto="Cartão Crédito">Crédito</button>
-              <button type="button" class="pgto-btn" data-pgto="Pix">Pix</button>
-            </div>
-
-            <div class="form-stack">
-              <label class="campo">
-                <span>Valor da Venda (R$)</span>
-                <input id="caixa-valor-venda" type="number" min="0" step="0.01" value="0.00" />
-              </label>
-              <label class="campo">
-                <span>Valor Recebido (R$)</span>
-                <input id="caixa-valor-recebido" type="number" min="0" step="0.01" value="0.00" />
-              </label>
-            </div>
-          </div>
-
-          <div class="card">
-            <h2>Resumo do Caixa</h2>
-            <div class="resumo-totais">
-              <div class="linha-resumo">
-                <span>Forma selecionada</span>
-                <strong id="caixa-forma-texto">Dinheiro</strong>
-              </div>
-              <div class="linha-resumo">
-                <span>Valor da venda</span>
-                <strong id="caixa-venda-texto">R$ 0,00</strong>
-              </div>
-              <div class="linha-resumo total-destaque">
-                <span>Troco</span>
-                <strong id="caixa-troco-texto">R$ 0,00</strong>
-              </div>
-            </div>
           </div>
         </div>
       </section>

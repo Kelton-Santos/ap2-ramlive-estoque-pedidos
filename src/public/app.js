@@ -14,7 +14,6 @@ const estado = {
   estoqueBaixo: [],
   produtoSelecionadoId: null,
   carrinho: [],
-  formaPagamento: "Dinheiro",
   enviandoLogin: false,
   enviandoCadastro: false,
   enviandoPedido: false,
@@ -117,13 +116,6 @@ const refs = {
   relVendasLista: document.getElementById("rel-vendas-lista"),
   relEstoqueStatus: document.getElementById("rel-estoque-status"),
   relEstoqueLista: document.getElementById("rel-estoque-lista"),
-  // Caixa
-  pgtoBotoes: Array.from(document.querySelectorAll(".pgto-btn")),
-  caixaValorVenda: document.getElementById("caixa-valor-venda"),
-  caixaValorRecebido: document.getElementById("caixa-valor-recebido"),
-  caixaFormaTexto: document.getElementById("caixa-forma-texto"),
-  caixaVendaTexto: document.getElementById("caixa-venda-texto"),
-  caixaTrocoTexto: document.getElementById("caixa-troco-texto"),
 };
 
 function moeda(valor) {
@@ -622,8 +614,6 @@ function renderizarCarrinho() {
 
   refs.resumoQtdItens.textContent = String(totalQtd);
   refs.resumoValorTotal.textContent = moeda(totalValor);
-  refs.caixaValorVenda.value = totalValor.toFixed(2);
-  atualizarCaixa();
 }
 
 function renderizarPedidos() {
@@ -827,16 +817,6 @@ async function carregarTudo() {
   await Promise.all(tarefas);
 }
 
-function atualizarCaixa() {
-  const venda = Number(refs.caixaValorVenda.value || 0);
-  const recebido = Number(refs.caixaValorRecebido.value || 0);
-  const troco = estado.formaPagamento === "Dinheiro" ? Math.max(0, recebido - venda) : 0;
-
-  refs.caixaFormaTexto.textContent = estado.formaPagamento;
-  refs.caixaVendaTexto.textContent = moeda(venda);
-  refs.caixaTrocoTexto.textContent = moeda(troco);
-}
-
 // Navegação
 for (const item of refs.navItens) {
   item.addEventListener("click", () => irParaTela(item.dataset.tela));
@@ -847,7 +827,7 @@ for (const gatilho of document.querySelectorAll("[data-ir-tela]")) {
 }
 
 /**
- * Alterna entre o painel de login e o de cadastro (as duas telas vivem na mesma caixa).
+ * Alterna entre o painel de login e o de cadastro (as duas telas vivem no mesmo cartão).
  *
  * @param {"login"|"cadastro"} qual painel que deve ficar visível
  * @returns {void}
@@ -1155,25 +1135,11 @@ refs.formAjusteVariacao.addEventListener("submit", async (e) => {
   }
 });
 
-// Caixa
-for (const btn of refs.pgtoBotoes) {
-  btn.addEventListener("click", () => {
-    estado.formaPagamento = btn.dataset.pgto;
-    for (const b of refs.pgtoBotoes) {
-      b.classList.toggle("ativo", b === btn);
-    }
-    atualizarCaixa();
-  });
-}
-
-refs.caixaValorVenda.addEventListener("input", atualizarCaixa);
-refs.caixaValorRecebido.addEventListener("input", atualizarCaixa);
 
 // Inicialização
 restaurarSessao();
 atualizarSessaoUI();
 renderizarCarrinho();
-atualizarCaixa();
 if (estado.token) {
   carregarTudo();
 }
