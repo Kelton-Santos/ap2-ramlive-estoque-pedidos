@@ -6,7 +6,7 @@
   "scripts": {
     "start": "node src/server.js",
     "seed": "node src/database/seed.js",
-    "test": "node --test tests/auth.test.js"
+    "test": "node --test tests/regras-de-negocio.test.js tests/auth.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
