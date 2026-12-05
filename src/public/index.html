@@ -19,28 +19,55 @@
         </div>
       </div>
 
-      <h2>Selecione o perfil de acesso</h2>
-      <p class="texto-apoio">Escolha Vendedor ou Gerente e informe a senha.</p>
+            <!-- Entrada por e-mail e senha: o papel vem do usuário cadastrado, não de um seletor -->
+      <div id="painel-entrar">
+        <h2>Entrar no sistema</h2>
+        <p class="texto-apoio">Informe seu e-mail e sua senha.</p>
 
-      <div class="perfis-grid" role="group" aria-label="Perfil de acesso">
-        <button type="button" class="perfil-btn ativo" data-perfil="vendedor">
-          <strong>Vendedor</strong>
-          <span>Vendas e consulta de grade</span>
-        </button>
-        <button type="button" class="perfil-btn" data-perfil="gerente">
-          <strong>Gerente</strong>
-          <span>Cadastros, estoque e relatórios</span>
-        </button>
+        <form id="form-login" class="form-stack" novalidate>
+          <label class="campo">
+            <span>E-mail</span>
+            <input id="login-email" name="email" type="email" autocomplete="username" required />
+          </label>
+          <label class="campo">
+            <span>Senha</span>
+            <input id="login-senha" name="senha" type="password" autocomplete="current-password" required />
+          </label>
+          <button id="btn-login" type="submit" class="btn btn-primario">Acessar</button>
+        </form>
+        <div id="login-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+        <p class="login-alternar">
+          Não tem conta?
+          <button id="btn-ir-cadastro" type="button" class="btn-link">Criar conta de vendedor</button>
+        </p>
       </div>
 
-      <form id="form-login" class="form-stack" novalidate>
-        <label class="campo">
-          <span>Senha</span>
-          <input id="login-senha" name="senha" type="password" autocomplete="current-password" required />
-        </label>
-        <button id="btn-login" type="submit" class="btn btn-primario">Acessar</button>
-      </form>
-      <div id="login-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+      <div id="painel-cadastro" class="oculto">
+        <h2>Criar conta</h2>
+        <p class="texto-apoio">Novas contas são de vendedor. O acesso de gerente é concedido pela loja.</p>
+
+        <form id="form-cadastro" class="form-stack" novalidate>
+          <label class="campo">
+            <span>Nome</span>
+            <input id="cad-nome" name="nome" type="text" autocomplete="name" maxlength="80" required />
+          </label>
+          <label class="campo">
+            <span>E-mail</span>
+            <input id="cad-email" name="email" type="email" autocomplete="username" maxlength="120" required />
+          </label>
+          <label class="campo">
+            <span>Senha</span>
+            <input id="cad-senha" name="senha" type="password" autocomplete="new-password" required />
+            <small class="texto-apoio">Mínimo de 8 caracteres, com ao menos uma letra e um número.</small>
+          </label>
+          <button id="btn-cadastro" type="submit" class="btn btn-primario">Criar conta</button>
+        </form>
+        <div id="cad-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+        <p class="login-alternar">
+          Já tem conta?
+          <button id="btn-ir-login" type="button" class="btn-link">Voltar para o login</button>
+        </p>
+      </div>
     </div>
   </section>
 
@@ -60,7 +87,6 @@
         <button type="button" class="nav-item" data-tela="pedidos">Novo Pedido</button>
         <button type="button" class="nav-item nav-gerente oculto" data-tela="cadastros">Cadastro e Grade</button>
         <button type="button" class="nav-item nav-gerente oculto" data-tela="relatorios">Relatórios</button>
-        <button type="button" class="nav-item" data-tela="caixa">Caixa / Troco</button>
       </nav>
 
       <div class="sidebar-rodape">
@@ -396,57 +422,6 @@
             <h2>Alerta de Estoque Baixo</h2>
             <div id="rel-estoque-status" class="estado-box" role="status" aria-live="polite"></div>
             <div id="rel-estoque-lista" class="lista-vertical oculto"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- TELA 6: CAIXA E CÁLCULO DE TROCO (AUXILIAR NA TELA) -->
-      <section id="tela-caixa" class="tela-painel oculto">
-        <header class="cabecalho-pagina">
-          <div>
-            <h1>Caixa e Conferência de Troco</h1>
-            <p class="texto-apoio">Simulador local para conferência de pagamento em dinheiro, Pix ou cartão.</p>
-          </div>
-        </header>
-
-        <div class="pedido-grid">
-          <div class="card">
-            <h2>Meio de Pagamento</h2>
-            <div class="pagamentos-grid">
-              <button type="button" class="pgto-btn ativo" data-pgto="Dinheiro">Dinheiro</button>
-              <button type="button" class="pgto-btn" data-pgto="Cartão Débito">Débito</button>
-              <button type="button" class="pgto-btn" data-pgto="Cartão Crédito">Crédito</button>
-              <button type="button" class="pgto-btn" data-pgto="Pix">Pix</button>
-            </div>
-
-            <div class="form-stack">
-              <label class="campo">
-                <span>Valor da Venda (R$)</span>
-                <input id="caixa-valor-venda" type="number" min="0" step="0.01" value="0.00" />
-              </label>
-              <label class="campo">
-                <span>Valor Recebido (R$)</span>
-                <input id="caixa-valor-recebido" type="number" min="0" step="0.01" value="0.00" />
-              </label>
-            </div>
-          </div>
-
-          <div class="card">
-            <h2>Resumo do Caixa</h2>
-            <div class="resumo-totais">
-              <div class="linha-resumo">
-                <span>Forma selecionada</span>
-                <strong id="caixa-forma-texto">Dinheiro</strong>
-              </div>
-              <div class="linha-resumo">
-                <span>Valor da venda</span>
-                <strong id="caixa-venda-texto">R$ 0,00</strong>
-              </div>
-              <div class="linha-resumo total-destaque">
-                <span>Troco</span>
-                <strong id="caixa-troco-texto">R$ 0,00</strong>
-              </div>
-            </div>
           </div>
         </div>
       </section>
