@@ -3,15 +3,10 @@
 
 const CHAVE_SESSAO = "ramlive_sessao_v2";
 
-const PERFIS_ACESSO = {
-  vendedor: "luana.vendedora@ramlive.local",
-  gerente: "carlos.gerente@ramlive.local",
-};
 
 const estado = {
   token: null,
   usuario: null,
-  perfilSelecionado: "vendedor",
   telaAtiva: "dashboard",
   catalogo: [],
   pedidos: [],
@@ -21,6 +16,7 @@ const estado = {
   carrinho: [],
   formaPagamento: "Dinheiro",
   enviandoLogin: false,
+  enviandoCadastro: false,
   enviandoPedido: false,
   enviandoProduto: false,
   enviandoVariacao: false,
@@ -31,11 +27,21 @@ const estado = {
 
 const refs = {
   telaLogin: document.getElementById("tela-login"),
-  perfilBotoes: Array.from(document.querySelectorAll(".perfil-btn")),
   formLogin: document.getElementById("form-login"),
   loginSenha: document.getElementById("login-senha"),
   btnLogin: document.getElementById("btn-login"),
   loginFeedback: document.getElementById("login-feedback"),
+  painelEntrar: document.getElementById("painel-entrar"),
+  painelCadastro: document.getElementById("painel-cadastro"),
+  loginEmail: document.getElementById("login-email"),
+  btnIrCadastro: document.getElementById("btn-ir-cadastro"),
+  btnIrLogin: document.getElementById("btn-ir-login"),
+  formCadastro: document.getElementById("form-cadastro"),
+  cadNome: document.getElementById("cad-nome"),
+  cadEmail: document.getElementById("cad-email"),
+  cadSenha: document.getElementById("cad-senha"),
+  btnCadastro: document.getElementById("btn-cadastro"),
+  cadFeedback: document.getElementById("cad-feedback"),
   appShell: document.getElementById("app-shell"),
   usuarioNome: document.getElementById("usuario-nome"),
   usuarioPapel: document.getElementById("usuario-papel"),
@@ -840,20 +846,46 @@ for (const gatilho of document.querySelectorAll("[data-ir-tela]")) {
   gatilho.addEventListener("click", () => irParaTela(gatilho.dataset.irTela));
 }
 
-// Sessão e Seleção de Perfil
-for (const btn of refs.perfilBotoes) {
-  btn.addEventListener("click", () => {
-    estado.perfilSelecionado = btn.dataset.perfil;
-    for (const b of refs.perfilBotoes) {
-      b.classList.toggle("ativo", b === btn);
-    }
-    esconderFeedback(refs.loginFeedback);
-    refs.loginSenha.focus();
-  });
+/**
+ * Alterna entre o painel de login e o de cadastro (as duas telas vivem na mesma caixa).
+ *
+ * @param {"login"|"cadastro"} qual painel que deve ficar visível
+ * @returns {void}
+ */
+function mostrarPainelEntrada(qual) {
+  const cadastro = qual === "cadastro";
+  refs.painelEntrar.classList.toggle("oculto", cadastro);
+  refs.painelCadastro.classList.toggle("oculto", !cadastro);
+  esconderFeedback(refs.loginFeedback);
+  esconderFeedback(refs.cadFeedback);
+  (cadastro ? refs.cadNome : refs.loginEmail).focus();
 }
+
+/**
+ * Faz login na API, guarda a sessão e carrega as telas.
+ * O papel (vendedor ou gerente) vem do token emitido pelo servidor; a tela apenas o exibe.
+ *
+ * @param {string} email e-mail digitado
+ * @param {string} senha senha digitada
+ * @returns {Promise<void>}
+ * @throws {Error} com a mensagem devolvida pela API (ex.: credenciais inválidas)
+ */
+async function entrar(email, senha) {
+  const dados = await api("/api/auth/login", {
+    method: "POST",
+    body: JSON.stringify({ email, senha }),
+  });
+  salvarSessao(dados.token, dados.usuario);
+  atualizarSessaoUI();
+  await carregarTudo();
+}
+
+refs.btnIrCadastro.addEventListener("click", () => mostrarPainelEntrada("cadastro"));
+refs.btnIrLogin.addEventListener("click", () => mostrarPainelEntrada("login"));
 
 refs.formLogin.addEventListener("submit", async (e) => {
   e.preventDefault();
+  // Proteção contra clique duplo: ignora novo envio enquanto um está em andamento.
   if (estado.enviandoLogin) return;
 
   estado.enviandoLogin = true;
@@ -862,24 +894,50 @@ refs.formLogin.addEventListener("submit", async (e) => {
   esconderFeedback(refs.loginFeedback);
 
   try {
-    const email = PERFIS_ACESSO[estado.perfilSelecionado];
-    const dados = await api("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({
-        email,
-        senha: refs.loginSenha.value,
-      }),
-    });
-    salvarSessao(dados.token, dados.usuario);
+    await entrar(refs.loginEmail.value.trim(), refs.loginSenha.value);
     refs.formLogin.reset();
-    atualizarSessaoUI();
-    await carregarTudo();
   } catch (err) {
     mostrarFeedback(refs.loginFeedback, "erro", err.message || "Falha no login.");
   } finally {
     estado.enviandoLogin = false;
     refs.btnLogin.disabled = false;
     refs.btnLogin.textContent = "Acessar";
+  }
+});
+
+refs.formCadastro.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  // Proteção contra clique duplo: sem isto, dois cliques criariam duas requisições seguidas.
+  if (estado.enviandoCadastro) return;
+
+  estado.enviandoCadastro = true;
+  refs.btnCadastro.disabled = true;
+  refs.btnCadastro.textContent = "Criando conta...";
+  esconderFeedback(refs.cadFeedback);
+
+  const email = refs.cadEmail.value.trim();
+  const senha = refs.cadSenha.value;
+  let contaCriada = false;
+
+  try {
+    // O corpo leva só nome, e-mail e senha: o papel é definido pelo servidor (sempre vendedor).
+    await api("/api/auth/register", {
+      method: "POST",
+      body: JSON.stringify({ nome: refs.cadNome.value.trim(), email, senha }),
+    });
+    contaCriada = true;
+    await entrar(email, senha);
+    refs.formCadastro.reset();
+    mostrarPainelEntrada("login"); // deixa o painel de login pronto para quando a pessoa sair
+  } catch (err) {
+    const mensagem = contaCriada
+      ? "Conta criada, mas não foi possível entrar automaticamente. Volte e faça o login."
+      : err.message || "Falha ao criar a conta.";
+    mostrarFeedback(refs.cadFeedback, "erro", mensagem);
+  } finally {
+    estado.enviandoCadastro = false;
+    refs.btnCadastro.disabled = false;
+    refs.btnCadastro.textContent = "Criar conta";
   }
 });
 

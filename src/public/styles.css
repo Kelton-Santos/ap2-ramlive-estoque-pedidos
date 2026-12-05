@@ -649,3 +649,8 @@ select:focus {
     grid-column: auto;
   }
 }
+
+/* Alternância entre login e cadastro */
+.login-alternar { margin-top: 14px; text-align: center; font-size: 0.9rem; }
+.btn-link { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.btn-link:hover { text-decoration: none; }

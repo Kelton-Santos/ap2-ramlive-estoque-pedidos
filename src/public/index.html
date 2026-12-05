@@ -19,28 +19,55 @@
         </div>
       </div>
 
-      <h2>Selecione o perfil de acesso</h2>
-      <p class="texto-apoio">Escolha Vendedor ou Gerente e informe a senha.</p>
+            <!-- Entrada por e-mail e senha: o papel vem do usuário cadastrado, não de um seletor -->
+      <div id="painel-entrar">
+        <h2>Entrar no sistema</h2>
+        <p class="texto-apoio">Informe seu e-mail e sua senha.</p>
 
-      <div class="perfis-grid" role="group" aria-label="Perfil de acesso">
-        <button type="button" class="perfil-btn ativo" data-perfil="vendedor">
-          <strong>Vendedor</strong>
-          <span>Vendas e consulta de grade</span>
-        </button>
-        <button type="button" class="perfil-btn" data-perfil="gerente">
-          <strong>Gerente</strong>
-          <span>Cadastros, estoque e relatórios</span>
-        </button>
+        <form id="form-login" class="form-stack" novalidate>
+          <label class="campo">
+            <span>E-mail</span>
+            <input id="login-email" name="email" type="email" autocomplete="username" required />
+          </label>
+          <label class="campo">
+            <span>Senha</span>
+            <input id="login-senha" name="senha" type="password" autocomplete="current-password" required />
+          </label>
+          <button id="btn-login" type="submit" class="btn btn-primario">Acessar</button>
+        </form>
+        <div id="login-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+        <p class="login-alternar">
+          Não tem conta?
+          <button id="btn-ir-cadastro" type="button" class="btn-link">Criar conta de vendedor</button>
+        </p>
       </div>
 
-      <form id="form-login" class="form-stack" novalidate>
-        <label class="campo">
-          <span>Senha</span>
-          <input id="login-senha" name="senha" type="password" autocomplete="current-password" required />
-        </label>
-        <button id="btn-login" type="submit" class="btn btn-primario">Acessar</button>
-      </form>
-      <div id="login-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+      <div id="painel-cadastro" class="oculto">
+        <h2>Criar conta</h2>
+        <p class="texto-apoio">Novas contas são de vendedor. O acesso de gerente é concedido pela loja.</p>
+
+        <form id="form-cadastro" class="form-stack" novalidate>
+          <label class="campo">
+            <span>Nome</span>
+            <input id="cad-nome" name="nome" type="text" autocomplete="name" maxlength="80" required />
+          </label>
+          <label class="campo">
+            <span>E-mail</span>
+            <input id="cad-email" name="email" type="email" autocomplete="username" maxlength="120" required />
+          </label>
+          <label class="campo">
+            <span>Senha</span>
+            <input id="cad-senha" name="senha" type="password" autocomplete="new-password" required />
+            <small class="texto-apoio">Mínimo de 8 caracteres, com ao menos uma letra e um número.</small>
+          </label>
+          <button id="btn-cadastro" type="submit" class="btn btn-primario">Criar conta</button>
+        </form>
+        <div id="cad-feedback" class="feedback oculto" role="status" aria-live="polite"></div>
+        <p class="login-alternar">
+          Já tem conta?
+          <button id="btn-ir-login" type="button" class="btn-link">Voltar para o login</button>
+        </p>
+      </div>
     </div>
   </section>
 
