@@ -272,7 +272,7 @@ function atualizarKpis() {
   refs.kpiPedidosDetalhe.textContent = `${confirmados.length} confirmados`;
 
   if (estado.usuario?.papel === "gerente" && estado.vendas.length > 0) {
-    const somaRelatorio = estado.vendas.reduce((acc, v) => acc + Number(v.valor_total_vendido || 0), 0);
+    const somaRelatorio = estado.vendas.reduce((acc, v) => acc + Number(v.valorTotalVendido || 0), 0);
     refs.kpiVolumeVendas.textContent = moeda(somaRelatorio);
     refs.kpiVolumeDetalhe.textContent = "Consolidado por vendedor";
   } else {
@@ -721,9 +721,9 @@ function renderizarRelatorios() {
       const card = document.createElement("div");
       card.className = "linha-card";
       const nome = document.createElement("strong");
-      nome.textContent = v.vendedor_nome;
+      nome.textContent = v.vendedorNome;
       const info = document.createElement("span");
-      info.textContent = `${v.total_pedidos_confirmados} pedidos · ${moeda(v.valor_total_vendido)}`;
+      info.textContent = `${v.totalPedidosConfirmados} pedidos · ${moeda(v.valorTotalVendido)}`;
       card.append(nome, info);
       refs.relVendasLista.appendChild(card);
     }
@@ -738,9 +738,9 @@ function renderizarRelatorios() {
       const card = document.createElement("div");
       card.className = "linha-card";
       const nome = document.createElement("strong");
-      nome.textContent = `${item.produto_nome} (${item.cor} · Tam. ${item.numeracao})`;
+      nome.textContent = `${item.produtoNome} (${item.cor} · Tam. ${item.numeracao})`;
       const saldo = document.createElement("span");
-      saldo.textContent = `Estoque: ${item.estoque_atual} / Mín: ${item.estoque_minimo}`;
+      saldo.textContent = `Estoque: ${item.estoqueAtual} / Mín: ${item.estoqueMinimo}`;
       card.append(nome, saldo);
       refs.relEstoqueLista.appendChild(card);
     }
@@ -796,7 +796,7 @@ async function carregarRelatorios() {
   try {
     const [resVendas, resEstoque] = await Promise.all([
       api("/api/relatorios/vendas-por-vendedor"),
-      api("/api/relatorios/estoque-baixo"),
+      api("/api/relatorios/estoque-minimo"),
     ]);
     estado.vendas = resVendas.vendas || [];
     estado.estoqueBaixo = resEstoque.itens || [];
