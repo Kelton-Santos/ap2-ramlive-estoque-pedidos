@@ -2,6 +2,7 @@
 // Camada: Dados (Repositorio).
 
 const { abrirBanco } = require("../config/database");
+const { comConexao, allDb } = require("./pedidos.repository");
 
 /**
  * Consulta variações da grade com estoque atual abaixo ou igual ao estoque mínimo.
@@ -41,6 +42,27 @@ async function listarVariacoesAbaixoDoMinimo() {
   });
 }
 
-module.exports = {
-  listarVariacoesAbaixoDoMinimo,
-};
+/**
+ * Soma os pedidos CONFIRMADOS por vendedor (JOIN + GROUP BY), do maior para o menor valor.
+ * Cancelados ficam fora: a venda foi estornada. Vendedor sem venda confirmada não aparece (INNER JOIN).
+ *
+ * @returns {Promise<Array<{ vendedor_id: number, vendedor_nome: string, total_pedidos_confirmados: number, valor_total_vendido: number }>>}
+ * @throws {Error} se a consulta falhar
+ */
+function listarVendasPorVendedor() {
+  return comConexao((db) =>
+    allDb(
+      db,
+      `SELECT u.id AS vendedor_id, u.nome AS vendedor_nome,
+              COUNT(p.id) AS total_pedidos_confirmados,
+              ROUND(SUM(p.valor_total), 2) AS valor_total_vendido
+       FROM pedidos p
+       INNER JOIN usuarios u ON u.id = p.vendedor_id
+       WHERE p.status = 'confirmado'
+       GROUP BY u.id, u.nome
+       ORDER BY valor_total_vendido DESC, u.nome ASC`
+    )
+  );
+}
+
+module.exports = { listarVariacoesAbaixoDoMinimo, listarVendasPorVendedor };
