@@ -1,5 +1,5 @@
-﻿// Calcula indicadores de estoque minimo e sugestao de reposicao para a gerencia.
-// Camada: Servicos (Regras de Negocio).
+﻿// Calcula indicadores gerenciais: vendas por vendedor e estoque minimo com sugestao de reposicao.
+// Camada: Servicos (Regras de Negocio). Nao contem SQL: as consultas ficam no repositorio.
 
 const relatoriosRepo = require("../repositories/relatorios.repository");
 
@@ -55,6 +55,31 @@ async function gerarRelatorioEstoqueMinimo() {
   };
 }
 
+/**
+ * Gera o relatório de vendas confirmadas por vendedor, do maior para o menor valor.
+ *
+ * Regra de negócio: só pedidos com status 'confirmado' contam. Pedido cancelado foi
+ * estornado, então somá-lo inflaria o faturamento. Vendedor sem venda confirmada não
+ * aparece (a tela mostra "Nenhuma venda confirmada" quando a lista vem vazia).
+ * A soma é feita no banco (GROUP BY); aqui só convertemos para o formato camelCase da API.
+ *
+ * @returns {Promise<{ vendas: Array<{ vendedorId: number, vendedorNome: string, totalPedidosConfirmados: number, valorTotalVendido: number }> }>}
+ * @throws {Error} se falhar a leitura no repositório
+ */
+async function gerarRelatorioVendasPorVendedor() {
+  const linhas = await relatoriosRepo.listarVendasPorVendedor();
+
+  const vendas = linhas.map((linha) => ({
+    vendedorId: linha.vendedor_id,
+    vendedorNome: linha.vendedor_nome,
+    totalPedidosConfirmados: linha.total_pedidos_confirmados,
+    valorTotalVendido: linha.valor_total_vendido,
+  }));
+
+  return { vendas };
+}
+
 module.exports = {
   gerarRelatorioEstoqueMinimo,
+  gerarRelatorioVendasPorVendedor,
 };
